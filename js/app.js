@@ -113,7 +113,7 @@ async function addMine(coll,data){
   if(!canWrite()){toast("Still loading, try again in a moment.");return false}
   try{await mine(coll).add({...data,createdAt:Date.now()});return true}catch(e){toast("Could not save. Try again.");return false}
 }
-const sharedNote=()=>shared()?"":`<p class="small muted">Demo mode: posts are saved on this device only. Connect Firebase in js/config.js to share them between users.</p>`;
+const sharedNote=()=>shared()?"":`<p class="small muted">Demo: posts are saved on this device only and other people can't see them.</p>`;
 /* ---------- chrome ---------- */
 const NAV=[["home","home","nav_home"],["farm","leaf","nav_farm"],["market","bag","nav_market"],["comm","chat","nav_comm"],["bot","bot","nav_bot"]];
 function applyChrome(){
@@ -183,7 +183,7 @@ function viewHome(m){
     <div style="display:flex;flex-direction:column;gap:10px"><span class="eyebrow" style="color:inherit;opacity:.8">${esc(tn("diagnose"))}</span><h1>${esc(t("hero_title"))}</h1><p>${esc(t("hero_sub"))}</p></div>
     <div class="diag-form" id="heroDiag"></div>
   </section>
-  ${LLM.ready()?"":`<p class="note">Connect an AI model to turn on Crop Doctor, KisanBot and AI advice. <button class="btn btn-sm" data-go="settings">Open Settings</button></p>`}
+  ${LLM.ready()?"":`<p class="note">Crop Doctor uses the built-in symptom guide. Connect an AI model to check photos and use KisanBot. <button class="btn btn-sm" data-go="settings">Open Settings</button></p>`}
   ${profileStrip()}
   <section style="display:flex;flex-direction:column;gap:10px"><div class="section-head"><h2>${esc(t("for_you"))}</h2><span class="muted small">${esc(t("r_"+S.role))}</span></div><div class="foryou">${fy.map(toolTile).join("")}${toolTile("bot")}</div></section>
   ${groupSection("farm","nav_farm")}${groupSection("market","nav_market")}${groupSection("comm","nav_comm")}
@@ -219,10 +219,19 @@ VIEWS.diagnose=el=>{
   },$("#dHist"));
 };
 function confChip(c){return c==="high"?`<span class="chip c-ok">high confidence</span>`:c==="medium"?`<span class="chip c-warn">medium confidence</span>`:`<span class="chip c-n">${esc(c||"low")} confidence</span>`}
+/* Without an AI model, match the description against the built-in guide. */
+function guideResult(out,crop,sym,photo){
+  const m=symptomMatches(crop,sym),L=a=>`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+  const foot=`<p class="note">This guide matches words only and can be wrong. For a photo diagnosis, <button class="btn btn-sm" data-go="settings">connect an AI model</button>. Before any spray, confirm with your KVK or the Kisan Call Centre: <a href="tel:18001801551">1800-180-1551</a>.</p>`;
+  out.innerHTML=m.length?`${photo?`<p class="note">Your photo wasn't checked. These matches come from your description.</p>`:""}${m.map((x,i)=>`<article class="card"><div class="item-top"><div><span class="eyebrow">${i?"Also possible":"Closest match"} · ${esc(crop)}</span><h2>${esc(x.g.n)}</h2></div>${x.g.urgent?`<span class="chip c-bad">act quickly</span>`:""}</div><p>${esc(x.g.why)}</p><p class="small muted">Matched: ${esc(x.hits.join(", "))}</p><div class="panel-sunk"><h3>Do this now</h3>${L(x.g.now)}</div><div><h3>Prevention</h3>${L(x.g.prev)}</div></article>`).join("")}${foot}`
+    :`<div class="empty">${sym?"No match for that description.":"Describe what you see to use the built-in guide."} Mention the colour, the shape and which part of the plant, in English. For example: “brown rings on lower leaves”.</div>${foot}`;
+  wireInlineGo(out);
+}
 async function runDiag(){
   const out=$("#dResult");if(!out)return;
   const crop=val("dCrop"),sym=val("dSym");const photo=S.pendingDiag?.photo||lastPhoto;S.pendingDiag=null;
   if(!photo&&!sym){out.innerHTML=`<p class="note">Add a photo or describe what you see on the plant.</p>`;return}
+  if(!LLM.ready()){guideResult(out,crop,sym,!!photo);return}
   const useImg=!!photo;
   out.innerHTML=`<div class="card" id="dStat"></div>`;
   const prompt=`You are an experienced Indian plant-protection specialist (KVK level). Diagnose the problem in this ${crop} crop.
@@ -288,6 +297,11 @@ function sprayVerdict(){
 }
 
 /* ---------- Mandi & MSP (live: AGMARKNET via data.gov.in) ---------- */
+function trendHTML(tr){
+  const v=tr.points.map(p=>p[1]),lo=Math.min(...v),hi=Math.max(...v),W=300,H=60,x=i=>(i/(v.length-1)*W).toFixed(1),y=n=>(H-4-(hi===lo?.5:(n-lo)/(hi-lo))*(H-8)).toFixed(1);
+  const ch=(v[v.length-1]-v[0])/v[0]*100;
+  return `<div class="panel-sunk"><div class="item-top"><b>${esc(tr.name)}: middle price across the state</b><span class="chip ${ch>=0?"c-ok":"c-bad"}">${ch>=0?"+":""}${fmt(ch,0)}% since ${dshow(tr.points[0][0])}</span></div><svg viewBox="0 0 ${W} ${H}" width="100%" height="60" preserveAspectRatio="none" role="img" aria-label="Price from ${inr(v[0])} to ${inr(v[v.length-1])}"><polyline points="${v.map((n,i)=>x(i)+","+y(n)).join(" ")}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><div class="meta"><span>Low ${inr(lo)}</span><span>High ${inr(hi)}</span><span>Latest ${inr(v[v.length-1])}</span></div></div>`;
+}
 VIEWS.mandi=el=>{
   const p=S.profile;
   el.innerHTML=`<section class="card"><div class="section-head"><h3>Today's mandi prices</h3><span class="small muted">₹ per quintal · AGMARKNET</span></div>
@@ -302,10 +316,12 @@ VIEWS.mandi=el=>{
   $("#lmF").onsubmit=async e=>{e.preventDefault();const out=$("#lmOut");out.innerHTML=`<p class="muted"><span class="spin"></span> Fetching today's arrivals…</p>`;
     const c=LLM.cfg();
     try{const r=await Live.mandi({state:val("lmState"),district:val("lmDist"),crop:val("lmCrop")},c.proxyUrl?c:null,lsGet("datagovKey",""));live=r.records;
-      if(!live.length){out.innerHTML=`<div class="empty">No arrivals found for this filter today. Try without the district, or another crop.${r.limited?" The public sample key returns only 10 rows; add your free data.gov.in key in Settings for full results.":""}</div>`;return}
+      if(!live.length){out.innerHTML=`<div class="empty">No prices saved for this crop and state. Try “All crops”${r.saved?`. Last saved ${dshow(r.date)}.`:" or another state."}</div>`;return}
       live.sort((a,b)=>String(Live.parseArrival(b.arrival_date)).localeCompare(Live.parseArrival(a.arrival_date))||b.modal_price-a.modal_price);
-      out.innerHTML=`<div class="tablewrap"><table><thead><tr><th>Commodity</th><th>Market</th><th class="r">Min</th><th class="r">Modal</th><th class="r">Max</th><th>vs MSP</th><th>${esc(t("date"))}</th></tr></thead><tbody class="num">${live.slice(0,80).map(x=>`<tr><td>${esc(x.commodity)}${x.variety&&x.variety!=="Other"?` <span class="muted small">${esc(x.variety)}</span>`:""}</td><td>${esc(x.market)}<br><span class="muted small">${esc(x.district)}</span></td><td class="r">${inr(x.min_price)}</td><td class="r"><b>${inr(x.modal_price)}</b></td><td class="r">${inr(x.max_price)}</td><td>${vsMsp(x.commodity,x.modal_price)}</td><td>${dshow(Live.parseArrival(x.arrival_date))}</td></tr>`).join("")}</tbody></table></div><p class="small muted">${live.length} rows from ${esc(r.source)}${r.limited?" (sample key: limited to 10 rows — add your own key in Settings)":""}.</p>`}
-    catch(err){out.innerHTML=`<div class="empty">Couldn't reach the mandi price service. ${c.proxyUrl?"Check that your Worker is deployed.":"data.gov.in may block browser requests; deploy the Worker in /worker and add its URL in Settings."}</div>`}};
+      out.innerHTML=`<div class="tablewrap"><table><thead><tr><th>Commodity</th><th>Market</th><th class="r">Min</th><th class="r">Modal</th><th class="r">Max</th><th>vs MSP</th><th>${esc(t("date"))}</th></tr></thead><tbody class="num">${live.slice(0,80).map(x=>`<tr><td>${esc(x.commodity)}${x.variety&&x.variety!=="Other"?` <span class="muted small">${esc(x.variety)}</span>`:""}</td><td>${esc(x.market)}<br><span class="muted small">${esc(x.district)}</span></td><td class="r">${inr(x.min_price)}</td><td class="r"><b>${inr(x.modal_price)}</b></td><td class="r">${inr(x.max_price)}</td><td>${vsMsp(x.commodity,x.modal_price)}</td><td>${dshow(Live.parseArrival(x.arrival_date))}</td></tr>`).join("")}</tbody></table></div><p class="small muted">${live.length} prices from ${esc(r.source)}${r.saved?`, saved ${dshow(r.date)}. Updated every evening`:""}${r.limited?". Only some markets are included for now":""}.</p>`;
+      if(r.widened)out.insertAdjacentHTML("afterbegin",`<p class="note">Nothing saved for that district, so this shows the whole state.</p>`);
+      if(r.trend&&r.trend.points.length>1)out.insertAdjacentHTML("afterbegin",trendHTML(r.trend))}
+    catch(err){out.innerHTML=`<div class="empty">Prices for this state haven't been saved yet. They update every evening (India time). Until then, check <a href="https://agmarknet.gov.in/" target="_blank" rel="noopener">AGMARKNET</a>.</div>`}};
   const drawReports=()=>{const box=$("#pList");if(!box)return;
     if(!rows.length){box.innerHTML=`<div class="empty">No rates reported yet. Report the price you saw at your mandi today.</div>`;return}
     box.innerHTML=`<div class="tablewrap"><table><thead><tr><th>Crop</th><th>Mandi</th><th class="r">₹/qtl</th><th>vs MSP</th><th>${esc(t("date"))}</th><th></th></tr></thead><tbody class="num">${rows.slice(0,40).map(x=>`<tr><td>${esc(x.crop)}</td><td>${esc(x.market)}</td><td class="r"><b>${inr(x.rate)}</b></td><td>${vsMsp(x.crop,x.rate)}</td><td>${dshow(x.date)}</td><td>${x.owner===S.uid?`<button class="btn btn-sm" data-delp="${esc(x.id)}">${esc(t("del"))}</button>`:""}</td></tr>`).join("")}</tbody></table></div>`;
@@ -650,7 +666,7 @@ function viewSettings(m){
    </div>
    <p class="note" data-p="anthropic openai">A key typed here is kept in this browser's storage and sent only to the AI provider. Don't use this on a shared phone, and never commit a key to GitHub. For a public demo, use the proxy.</p>
    <div class="row"><button class="btn btn-primary" type="submit">${esc(t("save"))}</button><button class="btn" type="button" id="aiTest">Test connection</button></div><div id="aiTestOut"></div></form>
-  <form class="card" id="setData"><h3>Live mandi prices</h3><div class="field"><label for="dgKey">data.gov.in API key (optional)</label><input type="password" id="dgKey" value="${esc(lsGet("datagovKey",""))}" autocomplete="off" placeholder="Leave blank to use the proxy or the public sample key"></div><p class="small muted">Get a free key at data.gov.in → sign in → My Account. Weather needs no key.</p><div class="row"><button class="btn btn-primary" type="submit">${esc(t("save"))}</button></div></form>
+  <form class="card" id="setData"><h3>Live mandi prices</h3><div class="field"><label for="dgKey">data.gov.in API key (optional)</label><input type="password" id="dgKey" value="${esc(lsGet("datagovKey",""))}" autocomplete="off" placeholder="Not needed: prices are saved to the site daily"></div><p class="small muted">Get a free key at data.gov.in → sign in → My Account. Weather needs no key.</p><div class="row"><button class="btn btn-primary" type="submit">${esc(t("save"))}</button></div></form>
   <form class="card" id="setMe"><h3>Your profile</h3><div class="form-grid"><div class="field"><label for="meName">Name shown on your posts</label><input type="text" id="meName" value="${esc(S.profile.name||"")}" maxlength="40"></div></div><div class="row"><button class="btn btn-primary" type="submit">${esc(t("save"))}</button></div></form>
   <section class="card"><h3>Farm location</h3><div id="setPlace" style="display:flex;flex-direction:column;gap:10px">${placePicker()}</div><p class="small muted">Current: ${esc([S.profile.place,S.profile.district,S.profile.state].filter(Boolean).join(", ")||"not set")}. Storage: ${shared()?"shared online (Firebase)":"this device only"}.</p></section>`;
   $("#backBtn").onclick=()=>go("home");

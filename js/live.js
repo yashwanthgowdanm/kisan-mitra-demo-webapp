@@ -72,6 +72,21 @@ const Live = (() => {
     return (MANDI_WORDS[crop] || [crop.toLowerCase()]).some(w => c.includes(w));
   }
 
+  /* Prices saved each evening by .github/workflows/mandi.yml. Returns null when there is no file yet. */
+  async function savedMandi(state, district, crop) {
+    if (!state || state === "Other") return null;
+    try {
+      const r = await fetch(`data/mandi/${state.toLowerCase().replace(/[^a-z]+/g, "-")}.json`, { cache: "no-cache" });
+      if (!r.ok) return null;
+      const j = await r.json(), d = String(district || "").trim().toLowerCase();
+      const all = j.rows.map(x => ({ state, district: x[0], market: x[1], commodity: x[2], variety: x[3], arrival_date: x[4], min_price: x[5], modal_price: x[6], max_price: x[7] })).filter(x => matchesCrop(x.commodity, crop));
+      const near = d ? all.filter(x => x.district.toLowerCase().includes(d)) : all;
+      const names = {}; if (crop) all.forEach(x => { names[x.commodity] = (names[x.commodity] || 0) + 1; });
+      const main = Object.keys(names).sort((a, b) => names[b] - names[a])[0];
+      return { records: near.length ? near : all, widened: !!d && !near.length && all.length > 0, source: "AGMARKNET", saved: true, date: j.date, limited: !j.full, trend: main && j.hist && j.hist[main] ? { name: main, points: Object.entries(j.hist[main]) } : null };
+    } catch (e) { return null; }
+  }
+
   /**
    * mandi({state, district, crop}) -> {records:[{state,district,market,commodity,variety,grade,arrival_date,min_price,max_price,modal_price}], source, limited}
    */
@@ -79,6 +94,8 @@ const Live = (() => {
     const ck = `m_${state}_${district}_${crop}`;
     const cached = cacheGet(ck, 30 * 60 * 1000);
     if (cached) return cached;
+    const saved = await savedMandi(state, district, crop);
+    if (saved) return saved;
     let records = [], source = "", limited = false;
     if (aiCfg && aiCfg.proxyUrl) {
       const u = new URL(aiCfg.proxyUrl.replace(/\/$/, "") + "/mandi");

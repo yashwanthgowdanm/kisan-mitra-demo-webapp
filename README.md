@@ -1,11 +1,16 @@
 # Kisan Mitra — upgraded demo
 
-A farmer super-app that runs entirely on GitHub Pages, with live data and a real AI assistant.
+A farmer app that runs entirely on GitHub Pages, with live weather, daily market prices and an optional AI assistant.
+
+**Live site:** https://yashwanthgowdanm.github.io/kisan-mitra-demo-webapp/
+
+The AI features (Crop Doctor photos, KisanBot, advice) stay off until a model is connected in Settings or a Worker is deployed. Without one, Crop Doctor uses the built-in symptom guide.
 
 - **AI Crop Doctor**: photo → disease/pest, organic and chemical treatment, prevention (Claude vision)
 - **KisanBot**: streaming chat in English, ಕನ್ನಡ, हिन्दी, తెలుగు, தமிழ், with photo attach and read-aloud
 - **Live weather** (Open-Meteo, no key): 7-day forecast, spray-window check filled from live wind/rain, live ET₀ for irrigation
-- **Live mandi prices** (AGMARKNET on data.gov.in) with MSP comparison, plus farmer-reported rates
+- **Daily mandi prices** (AGMARKNET), saved every evening by a GitHub Action, with MSP comparison, a 60-day trend and farmer-reported rates
+- **Symptom guide** that works without AI: describe the problem and get likely causes and first steps
 - Crop calendar, soil health card reader, season planner, agroforestry, irrigation, cost & profit, solar ROI, GPS field mapper (acres/guntas/cents), crop diary, livestock records, spray safety log
 - Marketplace, equipment rental, drone service requests, farm jobs, agri box, bulk-buying clubs, forum with AI-suggested answers, micro-courses, Kisan Radio (text-to-speech), loans & schemes checker, FPO builder
 - 5 user roles (Farmer, Buyer, Service provider, FPO/Entrepreneur, Govt/NGO), installable PWA, offline app shell, light/dark themes
@@ -24,6 +29,9 @@ kisan-mitra-app/
 ├── js/live.js              Open-Meteo weather + geocoding, AGMARKNET mandi prices
 ├── js/app.js               all screens and tools
 ├── sw.js, manifest.webmanifest, icons/   PWA
+├── js/guide.js             symptom guide used when no AI is connected
+├── scripts/, data/mandi/   daily price job and the files it saves
+├── tests/                  run by GitHub Actions on every push
 └── worker/                 Cloudflare Worker that holds your API keys
 ```
 
@@ -93,7 +101,13 @@ Crop Doctor needs a model that accepts images.
 | Mandi prices | [AGMARKNET daily prices on data.gov.in](https://data.gov.in/) (resource `9ef84268-d588-465a-a308-a864a43d0070`) | free key from data.gov.in |
 | MSP | Hard-coded in `js/data.js` (Kharif 2026-27, Rabi RMS 2026-27) | update each season |
 
-Without your own data.gov.in key the public sample key returns only 10 rows. Put your key on the Worker (`DATA_GOV_KEY`) or in Settings. If data.gov.in blocks direct browser requests, the Worker's `/mandi` route solves that. Open-Meteo's free tier is for non-commercial use; check their terms before launching commercially.
+### Daily prices from GitHub Actions
+
+data.gov.in does not accept calls from browsers, so `.github/workflows/mandi.yml` fetches prices at about 8:11 pm India time and saves them in `data/mandi/`. The site reads those files.
+
+To save every market instead of up to 30 rows per state, get a free key at data.gov.in (My Account), then add it in this repo under **Settings → Secrets and variables → Actions** as `DATA_GOV_KEY`. The 60-day trend starts building once the key is set. Run it at once from **Actions → Update mandi prices → Run workflow**.
+
+Open-Meteo's free tier is for non-commercial use; check their terms before launching commercially.
 
 ## 4. Optional: share posts between users (Firebase)
 
