@@ -87,6 +87,9 @@ const Live = (() => {
     } catch (e) { return null; }
   }
 
+  /* Slugs of states that have saved prices, such as "himachal-pradesh". */
+  async function savedStates() { try { const j = await (await fetch("data/mandi/index.json", { cache: "no-cache" })).json(); return Object.keys(j).filter(k => j[k].rows); } catch (e) { return []; } }
+
   /**
    * mandi({state, district, crop}) -> {records:[{state,district,market,commodity,variety,grade,arrival_date,min_price,max_price,modal_price}], source, limited}
    */
@@ -133,5 +136,5 @@ const Live = (() => {
   /* data.gov.in dates are dd/mm/yyyy */
   function parseArrival(s) { const m = String(s || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : s; }
 
-  return { geocode, weather, mandi, parseArrival, WMO };
+  return { geocode, weather, mandi, savedStates, parseArrival, WMO };
 })();

@@ -1,6 +1,6 @@
 /* Offline support: cache the app shell so tools and calculators open without a network.
    Live data (weather, mandi, AI) always goes to the network. Bump VERSION after each deploy. */
-const VERSION = "km-v2";
+const VERSION = "km-v3";
 const SHELL = ["./", "index.html", "css/app.css", "js/config.js", "js/i18n.js", "js/data.js", "js/guide.js", "js/store.js", "js/llm.js", "js/live.js", "js/app.js", "icons/icon.svg", "manifest.webmanifest"];
 
 self.addEventListener("install", e => {

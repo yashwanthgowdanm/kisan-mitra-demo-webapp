@@ -297,6 +297,11 @@ function sprayVerdict(){
 }
 
 /* ---------- Mandi & MSP (live: AGMARKNET via data.gov.in) ---------- */
+async function otherStates(out){
+  const have=await Live.savedStates(),list=STATES.filter(x=>have.includes(x.toLowerCase().replace(/[^a-z]+/g,"-")));if(!list.length||!out.isConnected)return;
+  const d=document.createElement("div");d.innerHTML=`<p class="small muted">States with saved prices</p><div class="row">${list.map(x=>`<button type="button" class="btn btn-sm" data-st="${esc(x)}">${esc(x)}</button>`).join("")}</div>`;out.appendChild(d);
+  d.querySelectorAll("[data-st]").forEach(b=>b.onclick=()=>{$("#lmState").value=b.dataset.st;$("#lmDist").value="";$("#lmCrop").value="";$("#lmF").requestSubmit()});
+}
 function trendHTML(tr){
   const v=tr.points.map(p=>p[1]),lo=Math.min(...v),hi=Math.max(...v),W=300,H=60,x=i=>(i/(v.length-1)*W).toFixed(1),y=n=>(H-4-(hi===lo?.5:(n-lo)/(hi-lo))*(H-8)).toFixed(1);
   const ch=(v[v.length-1]-v[0])/v[0]*100;
@@ -316,12 +321,12 @@ VIEWS.mandi=el=>{
   $("#lmF").onsubmit=async e=>{e.preventDefault();const out=$("#lmOut");out.innerHTML=`<p class="muted"><span class="spin"></span> Fetching today's arrivals…</p>`;
     const c=LLM.cfg();
     try{const r=await Live.mandi({state:val("lmState"),district:val("lmDist"),crop:val("lmCrop")},c.proxyUrl?c:null,lsGet("datagovKey",""));live=r.records;
-      if(!live.length){out.innerHTML=`<div class="empty">No prices saved for this crop and state. Try “All crops”${r.saved?`. Last saved ${dshow(r.date)}.`:" or another state."}</div>`;return}
+      if(!live.length){out.innerHTML=`<div class="empty">${r.saved?`No price for this crop in ${esc(val("lmState"))}. Try “All crops”. Last saved ${dshow(r.date)}.`:`No markets in ${esc(val("lmState"))} have reported yet. Prices update every evening, India time.`}</div>`;if(!r.saved)otherStates(out);return}
       live.sort((a,b)=>String(Live.parseArrival(b.arrival_date)).localeCompare(Live.parseArrival(a.arrival_date))||b.modal_price-a.modal_price);
       out.innerHTML=`<div class="tablewrap"><table><thead><tr><th>Commodity</th><th>Market</th><th class="r">Min</th><th class="r">Modal</th><th class="r">Max</th><th>vs MSP</th><th>${esc(t("date"))}</th></tr></thead><tbody class="num">${live.slice(0,80).map(x=>`<tr><td>${esc(x.commodity)}${x.variety&&x.variety!=="Other"?` <span class="muted small">${esc(x.variety)}</span>`:""}</td><td>${esc(x.market)}<br><span class="muted small">${esc(x.district)}</span></td><td class="r">${inr(x.min_price)}</td><td class="r"><b>${inr(x.modal_price)}</b></td><td class="r">${inr(x.max_price)}</td><td>${vsMsp(x.commodity,x.modal_price)}</td><td>${dshow(Live.parseArrival(x.arrival_date))}</td></tr>`).join("")}</tbody></table></div><p class="small muted">${live.length} prices from ${esc(r.source)}${r.saved?`, saved ${dshow(r.date)}. Updated every evening`:""}${r.limited?". Only some markets are included for now":""}.</p>`;
       if(r.widened)out.insertAdjacentHTML("afterbegin",`<p class="note">Nothing saved for that district, so this shows the whole state.</p>`);
       if(r.trend&&r.trend.points.length>1)out.insertAdjacentHTML("afterbegin",trendHTML(r.trend))}
-    catch(err){out.innerHTML=`<div class="empty">Prices for this state haven't been saved yet. They update every evening (India time). Until then, check <a href="https://agmarknet.gov.in/" target="_blank" rel="noopener">AGMARKNET</a>.</div>`}};
+    catch(err){out.innerHTML=`<div class="empty">No markets in ${esc(val("lmState"))} have reported yet. Prices update every evening, India time. You can also check <a href="https://agmarknet.gov.in/" target="_blank" rel="noopener">AGMARKNET</a>.</div>`;otherStates(out)}};
   const drawReports=()=>{const box=$("#pList");if(!box)return;
     if(!rows.length){box.innerHTML=`<div class="empty">No rates reported yet. Report the price you saw at your mandi today.</div>`;return}
     box.innerHTML=`<div class="tablewrap"><table><thead><tr><th>Crop</th><th>Mandi</th><th class="r">₹/qtl</th><th>vs MSP</th><th>${esc(t("date"))}</th><th></th></tr></thead><tbody class="num">${rows.slice(0,40).map(x=>`<tr><td>${esc(x.crop)}</td><td>${esc(x.market)}</td><td class="r"><b>${inr(x.rate)}</b></td><td>${vsMsp(x.crop,x.rate)}</td><td>${dshow(x.date)}</td><td>${x.owner===S.uid?`<button class="btn btn-sm" data-delp="${esc(x.id)}">${esc(t("del"))}</button>`:""}</td></tr>`).join("")}</tbody></table></div>`;
