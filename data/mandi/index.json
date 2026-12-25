@@ -1,1 +1,42 @@
-{}
+{
+ "andhra-pradesh": {
+  "date": "2026-12-25",
+  "rows": 19,
+  "full": false
+ },
+ "bihar": {
+  "date": "2026-12-25",
+  "rows": 1,
+  "full": false
+ },
+ "himachal-pradesh": {
+  "date": "2026-12-25",
+  "rows": 30,
+  "full": false
+ },
+ "madhya-pradesh": {
+  "date": "2026-12-25",
+  "rows": 6,
+  "full": false
+ },
+ "odisha": {
+  "date": "2026-12-25",
+  "rows": 11,
+  "full": false
+ },
+ "punjab": {
+  "date": "2026-12-25",
+  "rows": 7,
+  "full": false
+ },
+ "rajasthan": {
+  "date": "2026-12-25",
+  "rows": 4,
+  "full": false
+ },
+ "telangana": {
+  "date": "2026-12-25",
+  "rows": 2,
+  "full": false
+ }
+}
