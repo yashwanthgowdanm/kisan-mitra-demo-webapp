@@ -1,12 +1,22 @@
 {
  "andhra-pradesh": {
   "date": "2026-12-25",
-  "rows": 19,
+  "rows": 30,
   "full": false
  },
  "bihar": {
   "date": "2026-12-25",
-  "rows": 1,
+  "rows": 30,
+  "full": false
+ },
+ "gujarat": {
+  "date": "2026-12-25",
+  "rows": 30,
+  "full": false
+ },
+ "haryana": {
+  "date": "2026-12-25",
+  "rows": 30,
   "full": false
  },
  "himachal-pradesh": {
@@ -14,29 +24,64 @@
   "rows": 30,
   "full": false
  },
+ "karnataka": {
+  "date": "2026-12-25",
+  "rows": 9,
+  "full": false
+ },
  "madhya-pradesh": {
   "date": "2026-12-25",
-  "rows": 6,
+  "rows": 30,
+  "full": false
+ },
+ "maharashtra": {
+  "date": "2026-12-25",
+  "rows": 30,
   "full": false
  },
  "odisha": {
   "date": "2026-12-25",
-  "rows": 11,
+  "rows": 30,
   "full": false
  },
  "punjab": {
   "date": "2026-12-25",
-  "rows": 7,
+  "rows": 30,
   "full": false
  },
  "rajasthan": {
   "date": "2026-12-25",
-  "rows": 4,
+  "rows": 30,
+  "full": false
+ },
+ "tamil-nadu": {
+  "date": "2026-12-25",
+  "rows": 30,
   "full": false
  },
  "telangana": {
   "date": "2026-12-25",
-  "rows": 2,
+  "rows": 30,
+  "full": false
+ },
+ "uttar-pradesh": {
+  "date": "2026-12-25",
+  "rows": 30,
+  "full": false
+ },
+ "uttarakhand": {
+  "date": "2026-12-25",
+  "rows": 27,
+  "full": false
+ },
+ "west-bengal": {
+  "date": "2026-12-25",
+  "rows": 30,
+  "full": false
+ },
+ "assam": {
+  "date": "2026-12-25",
+  "rows": 30,
   "full": false
  }
 }
